@@ -973,7 +973,7 @@ a.driver-rating-card:hover{transform:translateY(-2px);border-color:#65676a;backg
 
 /* Round 4: two races, guests in the classification. */
 .race-switch{margin-bottom:18px}
-.guest-row td{color:#8b8e92}
+.guest-row td{color:#c9ccd0}
 .guest-row small{margin-left:6px;font-size:10px;letter-spacing:.08em}
 .classification-scroll.guest-classification>table{display:table}
 .onboard-race-source{margin:0 0 12px}

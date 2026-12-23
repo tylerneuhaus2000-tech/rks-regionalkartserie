@@ -1,27 +1,7 @@
 /** Derived race insights. Everything here is computed from official lap times, gaps and classifications. */
-import { round4FullClassification, round4FullQualifying, guestId } from "./round-4.ts";
-import { season2026 } from "./season.ts";
-import { eventLaps2026, eventPaceAnalytics2026, participantById2026 } from "./selectors.ts";
+import { eventLaps2026, eventPaceAnalytics2026, participantById2026, qualifyingPosition2026, raceFinishers2026 } from "./selectors.ts";
 
-type Finisher = { id: string; position: number; laps: number; gapMs: number | null };
-
-const isRound4 = (eventId: string): eventId is "2026-R04-1" | "2026-R04-2" => eventId === "2026-R04-1" || eventId === "2026-R04-2";
-
-/** Finishing order of everyone who took part, guests included. */
-export function raceFinishers2026(eventId: string): Finisher[] {
-  if (isRound4(eventId)) return round4FullClassification(eventId).map((row) => ({
-    id: row.result?.driverId ?? guestId(row.guestName!), position: row.overallPosition, laps: row.laps,
-    gapMs: row.overallPosition === 1 ? 0 : row.gapToWinnerMs,
-  }));
-  const event = season2026.events.find((item) => item.id === eventId);
-  if (!event || event.status !== "complete") return [];
-  const winner = event.results[0]!;
-  return event.results.map((row) => {
-    const official = "officialGapToWinnerMs" in row ? row.officialGapToWinnerMs ?? null : null;
-    const fromTotals = row.officialTotalTimeMs !== null && winner.officialTotalTimeMs !== null ? row.officialTotalTimeMs - winner.officialTotalTimeMs : null;
-    return { id: row.driverId, position: row.position, laps: row.laps, gapMs: row.position === 1 ? 0 : official ?? fromTotals };
-  });
-}
+export { raceFinishers2026 };
 
 /**
  * Gap to the eventual winner after every lap, counted back from the official finish gap.
@@ -67,11 +47,7 @@ export function driverRaceCard2026(eventId: string, driverId: string) {
     fromLap: lap.lapNumber, toLap: lap.lapNumber + 4, averageMs: laps.slice(index, index + 5).reduce((sum, item) => sum + item.lapTimeMs, 0) / 5,
   }));
   const outliers = new Set(pace.outlierLaps);
-  const event = season2026.events.find((item) => item.id === eventId)!;
-  const qualifyingIndex = event.qualifying.findIndex((id) => id === driverId);
-  const qualifyingPosition = eventId === "2026-R04-1"
-    ? round4FullQualifying.find((row) => row.id === driverId)?.overallPosition ?? null
-    : qualifyingIndex < 0 ? null : qualifyingIndex + 1;
+  const qualifyingPosition = qualifyingPosition2026(eventId, driverId);
   return {
     id: driverId, name: participantById2026(driverId)!.name, isGuest: driverId.startsWith("GUEST_"),
     position: finisher.position, starters: analytics.length, qualifyingPosition,

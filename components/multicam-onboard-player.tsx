@@ -8,7 +8,7 @@ import { Maximize, Minimize, Pause, Play, RectangleHorizontal, Pencil, Repeat, S
 import { lapsOfRace, onboardClock, onboardMoment, parseMultiCamLink, playbackDriftCorrection, type MultiCamMode, type OnboardVideo } from "@/data/2026/onboards";
 import { season2026 } from "@/data/2026/season";
 import { gapBetween2026 } from "@/data/2026/race-insights";
-import { formatLapTime } from "@/data/2026/selectors";
+import { formatLapTime, racePosition2026 } from "@/data/2026/selectors";
 
 type Camera = "tyler" | "jonah";
 type AudioSource = Camera | "mute";
@@ -56,7 +56,7 @@ export function MultiCamOnboardPlayer({ videos }: { videos: OnboardVideo[] }) {
   const [pickedRace, setPickedRace] = useState<string | undefined>(races[0]?.eventId);
   const lapRace = activeLap?.race?.eventId ?? pickedRace;
   const displayedLaps = lapsOfRace(byCamera[lapCamera], lapRace);
-  const finishes = (camera: Camera) => (byCamera[camera].eventIds ?? [byCamera[camera].eventId]).map(id => { const row = season2026.events.find(event => event.id === id)?.results.find(result => result.driverId === byCamera[camera].driverId); return row ? `P${row.position}` : "—"; }).join(" + ");
+  const finishes = (camera: Camera) => (byCamera[camera].eventIds ?? [byCamera[camera].eventId]).map(id => { const row = season2026.events.find(event => event.id === id)?.results.find(result => result.driverId === byCamera[camera].driverId); return row ? `P${racePosition2026(row)}` : "—"; }).join(" + ");
 
   const applyAudio = useCallback((source: AudioSource, gain: number) => {
     for (const camera of ["tyler", "jonah"] as const) {

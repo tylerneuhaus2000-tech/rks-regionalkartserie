@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { season2026 } from "../data/2026/season.ts";
 import { round4FullClassification, round4Guests } from "../data/2026/round-4.ts";
-import { eventLaps2026, eventPaceAnalytics2026, getStandings2026, kartUsage2026, participantById2026, pointsForResult, statisticsSnapshot2026 } from "../data/2026/selectors.ts";
+import { eventLaps2026, eventPaceAnalytics2026, getStandings2026, kartUsage2026, headToHead2026, participantById2026, pointsForResult, raceFinishers2026, statisticsSnapshot2026 } from "../data/2026/selectors.ts";
 import { jonahRound4Onboard as jonah, onboardMoment, onboardVideosForEvent2026, parseMultiCamLink, tylerRound4Onboard as tyler } from "../data/2026/onboards.ts";
 
 const races = ["2026-R04-1", "2026-R04-2"];
@@ -20,7 +20,7 @@ test("R4 scores RKS drivers in order and skips guests", () => {
   }
 });
 
-test("guests appear in the race analysis only", () => {
+test("guests count in the races but never enter the championship", () => {
   assert.equal(round4Guests.length, 9);
   assert.deepEqual(races.map((id) => eventLaps2026(id, true).length), [399, 400]);
   for (const id of races) {
@@ -30,7 +30,7 @@ test("guests appear in the race analysis only", () => {
     assert.ok(all.every((row) => participantById2026(row.driverId)?.name && Number.isFinite(row.paceVsFieldMedianPercent)));
   }
   assert.deepEqual(participantById2026("GUEST_NOAH_73"), { id: "GUEST_NOAH_73", name: "NOAH_73", slug: null });
-  assert.doesNotMatch(JSON.stringify([getStandings2026(), statisticsSnapshot2026(), kartUsage2026()]), /GUEST_/);
+  assert.doesNotMatch(JSON.stringify([getStandings2026().map(({ results, qualifying, ...row }) => [row, results.map((item) => item.result), qualifying.map((item) => item.position)]), statisticsSnapshot2026().championshipRankings, kartUsage2026()]), /GUEST_/);
 });
 
 test("R4 onboards carry both races on one clock and match the official finish gaps", () => {
@@ -46,4 +46,12 @@ test("R4 onboards carry both races on one clock and match the official finish ga
   assert.ok(Math.abs(finish(jonah, races[1]) - finish(tyler, races[1]) - 14.514) < 0.0015);
   assert.equal(parseMultiCamLink("?onboard=tyler&lap=6&race=2", [tyler, jonah]).time, tyler.laps[30].videoStartSeconds);
   assert.equal(parseMultiCamLink("?onboard=tyler&lap=6", [tyler, jonah]).time, tyler.laps[5].videoStartSeconds);
+});
+
+test("race positions count guests while points follow the RKS order", () => {
+  assert.deepEqual(races.map((id) => raceFinishers2026(id).slice(0, 4).map((row) => row.id)), [
+    ["DRV_JONAH", "GUEST_NOAH_73", "DRV_TYLER", "DRV_LENNAED_W"], ["DRV_TYLER", "DRV_JONAH", "GUEST_NOAH_73", "DRV_LENNAED_W"]]);
+  const row = (id) => getStandings2026().find((item) => item.id === id);
+  assert.deepEqual(["DRV_TYLER", "DRV_JONAH", "DRV_LENNAED_W"].map((id) => [row(id).points, row(id).podiums]), [[114, 5], [103, 5], [63, 2]]);
+  assert.deepEqual(headToHead2026("DRV_TYLER", "DRV_JONAH").races.slice(-2).map((race) => [race.positionA, race.positionB]), [[3, 1], [1, 2]]);
 });

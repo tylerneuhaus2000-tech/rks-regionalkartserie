@@ -12,7 +12,7 @@ function GuestRaceClassification({ eventId, fastestDriverId }: { eventId: "2026-
       <tbody>{round4FullClassification(eventId).map((row) => {
         const driver = row.result ? driverById(row.result.driverId)! : null;
         const isFastest = row.result?.driverId === fastestDriverId;
-        return <tr key={row.kartNumber} className={!row.result ? "guest-row" : row.result.position <= 3 ? "podium-row" : ""}>
+        return <tr key={row.kartNumber} className={`${row.overallPosition <= 3 ? "podium-row" : ""} ${row.result ? "" : "guest-row"}`}>
           <td className="pos">P{row.overallPosition}</td>
           <td>{row.result ? `P${row.result.position}` : "—"}</td>
           <td>{driver ? <Link className="driver-name" href={`/drivers/${driver.slug}`}>{driver.name}</Link> : <span>{row.guestName} <small>GAST</small></span>}{isFastest && <span className="result-tag fastest-tag">FASTEST LAP</span>}</td>
@@ -23,7 +23,7 @@ function GuestRaceClassification({ eventId, fastestDriverId }: { eventId: "2026-
         </tr>;
       })}</tbody>
     </table>
-    <p className="table-note">„Ziel“ ist die Daytona-Platzierung unter allen 17 Startern. WM-Punkte gibt es nach der Reihenfolge der RKS-Fahrer („RKS“); Gastfahrer werden übersprungen.</p>
+    <p className="table-note">„Ziel“ ist der Zieleinlauf aller 17 Starter. Nur für die WM-Punkte zählt die Reihenfolge der RKS-Fahrer („RKS“).</p>
   </div>;
 }
 

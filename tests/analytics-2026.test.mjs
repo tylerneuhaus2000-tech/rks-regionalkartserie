@@ -32,7 +32,7 @@ test("qualifying position changes use only published qualifying entries", () => 
   const tyler = driverStats2026("DRV_TYLER");
   const jonah = driverStats2026("DRV_JONAH");
   const henry = driverStats2026("DRV_HENRY");
-  assert.deepEqual(tyler.positionsGained.map((entry) => [entry.round, entry.qualifyingPosition, entry.finishPosition, entry.positionsGained]), [[1, 2, 1, 1], [2, 2, 2, 0], [3, 1, 1, 0], [4, 2, 2, 0]]);
+  assert.deepEqual(tyler.positionsGained.map((entry) => [entry.round, entry.qualifyingPosition, entry.finishPosition, entry.positionsGained]), [[1, 2, 1, 1], [2, 2, 2, 0], [3, 1, 1, 0], [4, 3, 3, 0]]);
   assert.equal(tyler.averagePositionsGained, 1 / 4);
   assert.deepEqual(jonah.positionsGained.map((entry) => entry.positionsGained), [-1, 2, -1, 0]);
   assert.equal(jonah.qualifyingSamples, 4);
@@ -131,7 +131,7 @@ test("statistics snapshot exposes tied ranks, source-backed records and separate
   const topWinRates = snapshot.championshipRankings.winRate.filter((row) => row.position === 1);
   assert.deepEqual(topWinRates.map((row) => row.name), ["Tyler"]);
   assert.equal(snapshot.events.length, 5);
-  assert.equal(snapshot.events.reduce((sum, event) => sum + event.lapCount, 0), 648 + 190 + 192);
+  assert.equal(snapshot.events.reduce((sum, event) => sum + event.lapCount, 0), 648 + 399 + 400);
   assert.notEqual(snapshot.events[0].layoutId, snapshot.events[1].layoutId);
   assert.equal(snapshot.records.closestOfficialFinish.gapMs, 250);
   assert.equal(snapshot.records.mostClassifiedLaps.count, 120);
