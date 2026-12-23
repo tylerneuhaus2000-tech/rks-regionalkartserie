@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { driverRaceCard2026, gapBetween2026, participantFromKey2026, participantKey2026, raceFinishers2026, raceGaps2026 } from "../data/2026/race-insights.ts";
+import { driverRaceCard2026, gapBetween2026, participantFromKey2026, participantKey2026, raceCourse2026, raceFinishers2026, raceGaps2026 } from "../data/2026/race-insights.ts";
+import { eventLaps2026 } from "../data/2026/selectors.ts";
 import { jonahRound4Onboard as jonah, tylerRound4Onboard as tyler } from "../data/2026/onboards.ts";
 
 const events = ["2026-R01", "2026-R02", "2026-R03", "2026-R04-1", "2026-R04-2"];
@@ -34,4 +35,19 @@ test("every starter has a race card and a working share key", () => {
   const noah = driverRaceCard2026("2026-R04-1", "GUEST_NOAH_73");
   assert.deepEqual([noah.position, noah.qualifyingPosition, noah.bestLapMs, noah.bestLapNumber, noah.isGuest], [2, 2, 47236, 24, true]);
   assert.equal(participantFromKey2026("2026-R04-1", "nobody"), null);
+});
+
+test("estimated lines of lapped drivers fit the official lap counts", () => {
+  for (const id of events.slice(-2)) {
+    const course = raceCourse2026(id);
+    const laps = eventLaps2026(id, true);
+    const total = (driverId) => laps.filter((lap) => lap.driverId === driverId).reduce((sum, lap) => sum + lap.lapTimeMs, 0);
+    assert.equal(course.length, 17);
+    for (const row of course.filter((item) => item.estimated)) {
+      const last = laps.filter((lap) => lap.driverId === row.id).at(-1).lapTimeMs;
+      const afterWinner = row.gapsMs[0] + total(row.id) - total(course[0].id);
+      assert.ok(afterWinner >= 0 && afterWinner <= last, `${id} ${row.id} takes the flag on the right lap`);
+    }
+  }
+  assert.ok(raceCourse2026("2026-R02").every((row) => !row.estimated));
 });

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { ParticipantName } from "@/components/participant-name";
-import { driverRaceCard2026, participantFromKey2026, participantKey2026, raceFinishers2026, raceGaps2026 } from "@/data/2026/race-insights";
+import { driverRaceCard2026, participantFromKey2026, participantKey2026, raceCourse2026, raceFinishers2026 } from "@/data/2026/race-insights";
 import { eventLaps2026, formatLapTime, participantById2026 } from "@/data/2026/selectors";
 
 const seconds = (ms: number, digits = 3) => `${ms > 0 ? "+" : ms < 0 ? "−" : ""}${Math.abs(ms / 1000).toFixed(digits).replace(".", ",")} s`;
@@ -59,25 +59,39 @@ export function DriverRaceCard({ eventId }: { eventId: string }) {
 }
 
 export function RaceGapChart({ eventId, colorOf }: { eventId: string; colorOf: (id: string) => string }) {
-  const gaps = raceGaps2026(eventId);
-  if (gaps.length < 2) return null;
-  const winner = participantById2026(gaps[0]!.id)!.name;
-  const rows = gaps[0]!.gapsMs.map((_, lap) => Object.fromEntries([["lap", lap], ...gaps.map((item) => [item.id, item.gapsMs[lap]! / 1000])]));
+  const course = raceCourse2026(eventId);
+  const [hidden, setHidden] = useState<string[]>([]);
+  if (course.length < 2) return null;
+  const lapped = course.filter((item) => item.estimated).map((item) => item.id);
+  const visible = course.filter((item) => !hidden.includes(item.id));
+  const winner = participantById2026(course[0]!.id)!.name;
+  const rows = course[0]!.gapsMs.map((_, lap) => Object.fromEntries([["lap", lap], ...course.map((item) => [item.id, item.gapsMs[lap] === undefined ? null : item.gapsMs[lap]! / 1000])]));
   const name = (id: string) => participantById2026(id)?.name ?? id;
+  const isEstimated = (id: string) => lapped.includes(id);
+  // One driver far behind everyone else would flatten the whole field, so that line may leave the chart.
+  const furthest = visible.map((item) => ({ id: item.id, max: Math.max(...item.gapsMs) / 1000 })).sort((a, b) => b.max - a.max);
+  const cutOff = furthest.length > 2 && furthest[0]!.max > furthest[1]!.max * 1.8 ? furthest[0]! : null;
+  const maxGap = (cutOff ? furthest[1]! : furthest[0])?.max ?? 0;
+  const minGap = Math.min(0, ...visible.flatMap((item) => item.gapsMs)) / 1000;
+  const step = [2, 5, 10, 20, 30, 60, 120].find((value) => (maxGap - minGap) / value <= 7) ?? 240;
+  const top = Math.floor(minGap / step) * step;
+  const bottom = Math.max(step, Math.ceil(maxGap / step) * step);
+  const ticks = Array.from({ length: Math.round((bottom - top) / step) + 1 }, (_, index) => top + index * step);
   return <section className="panel race-gap-panel" aria-labelledby="race-gap-title">
     <div className="lap-panel-heading"><div><span className="eyebrow">AUS OFFIZIELLEN ABSTÄNDEN UND RUNDENZEITEN</span><h2 id="race-gap-title">Rennverlauf</h2></div><span className="badge">Abstand zu {winner}</span></div>
-    <ul className="race-gap-legend">{gaps.map((item) => <li key={item.id}><i style={{ backgroundColor: colorOf(item.id) }}/>{name(item.id)}</li>)}</ul>
-    <div className="lap-chart-wrap" role="img" aria-label={`Abstand zum späteren Sieger ${winner} nach jeder Runde. Linien oberhalb von null waren zu diesem Zeitpunkt vor ${winner}.`}>
+    {lapped.length > 0 && <div className="tabs race-gap-view" role="group" aria-label="Fahrerauswahl"><button type="button" className={`tab ${hidden.length === 0 ? "active" : ""}`} aria-pressed={hidden.length === 0} onClick={() => setHidden([])}>Alle {course.length}</button><button type="button" className={`tab ${hidden.length === lapped.length && hidden.every(isEstimated) ? "active" : ""}`} aria-pressed={hidden.length === lapped.length && hidden.every(isEstimated)} onClick={() => setHidden(lapped)}>Nur Führungsrunde</button></div>}
+    <div className="lap-driver-toggles" role="group" aria-label="Fahrer im Rennverlauf ein- und ausblenden">{course.map((item) => { const shown = !hidden.includes(item.id); return <button key={item.id} type="button" aria-pressed={shown} className={`lap-driver-toggle ${shown ? "selected" : ""}`} onClick={() => setHidden((current) => shown ? [...current, item.id] : current.filter((id) => id !== item.id))}><i style={{ backgroundColor: shown ? colorOf(item.id) : undefined }}/>P{item.position} {name(item.id)}</button>; })}</div>
+    {visible.length ? <div className="lap-chart-wrap race-gap-chart" role="img" aria-label={`Abstand zum späteren Sieger ${winner} nach jeder Runde. Linien oberhalb von null waren zu diesem Zeitpunkt vor ${winner}.`}>
       <ResponsiveContainer width="100%" height="100%"><LineChart data={rows} margin={{ top: 12, right: 14, bottom: 2, left: 2 }}>
         <CartesianGrid stroke="#ffffff12" vertical={false}/>
         <XAxis dataKey="lap" type="number" domain={[0, "dataMax"]} tickCount={6} allowDecimals={false} tick={{ fill: "#92969b", fontSize: 10 }} tickLine={false} axisLine={{ stroke: "#35383b" }} tickMargin={8}/>
-        <YAxis reversed tickFormatter={(value: number) => `${value > 0 ? "+" : value < 0 ? "−" : ""}${Math.abs(value)} s`} tick={{ fill: "#92969b", fontSize: 10 }} tickLine={false} axisLine={false} width={44}/>
+        <YAxis reversed domain={[top, bottom]} ticks={ticks} allowDataOverflow tickFormatter={(value: number) => `${value > 0 ? "+" : value < 0 ? "−" : ""}${Math.abs(value)} s`} tick={{ fill: "#92969b", fontSize: 10 }} tickLine={false} axisLine={false} width={48}/>
         <ReferenceLine y={0} stroke="#74787d"/>
-        <Tooltip contentStyle={{ background: "#191b1d", border: "1px solid #3a3c3f", borderRadius: 8, color: "#fff", fontSize: 11 }} itemStyle={{ color: "#e5e6e7" }} itemSorter={(item) => Number(item.value)} labelFormatter={(value) => Number(value) === 0 ? "Startlinie" : `Nach Runde ${value}`} formatter={(value, id) => [seconds(Number(value) * 1000), name(String(id))]}/>
-        {gaps.map((item) => <Line key={item.id} type="linear" dataKey={item.id} stroke={colorOf(item.id)} strokeWidth={2} dot={false} activeDot={{ r: 4, strokeWidth: 2, stroke: "#17181a" }} isAnimationActive={false}/>)}
+        <Tooltip allowEscapeViewBox={{ x: false, y: true }} contentStyle={{ background: "#191b1d", border: "1px solid #3a3c3f", borderRadius: 8, color: "#fff", fontSize: 11, padding: "7px 10px" }} itemStyle={{ color: "#e5e6e7", padding: 0, lineHeight: "16px" }} itemSorter={(item) => Number(item.value)} labelFormatter={(value) => Number(value) === 0 ? "Startlinie" : `Nach Runde ${value}`} formatter={(value, id) => [isEstimated(String(id)) ? `ca. ${seconds(Number(value) * 1000, 0)}` : seconds(Number(value) * 1000), name(String(id))]}/>
+        {visible.map((item) => <Line key={item.id} type="linear" dataKey={item.id} stroke={colorOf(item.id)} strokeWidth={2} strokeDasharray={item.estimated ? "5 4" : undefined} dot={false} activeDot={{ r: 4, strokeWidth: 2, stroke: "#17181a" }} connectNulls={false} isAnimationActive={false}/>)}
       </LineChart></ResponsiveContainer>
-    </div>
-    <p className="lap-chart-footnote">Oben ist vorn. Vom offiziellen Zielabstand aus rückwärts gerechnet. Überrundete Fahrer fehlen, weil für sie kein Zeitabstand vorliegt.</p>
+    </div> : <p className="lap-empty-message">Wähle mindestens einen Fahrer aus.</p>}
+    <p className="lap-chart-footnote">{cutOff && `${name(cutOff.id)} lag am Ende rund ${Math.round(cutOff.max)} s zurück, die Linie läuft deshalb unten aus dem Bild. `}Oben ist vorn. Durchgezogene Linien sind vom offiziellen Zielabstand aus rückwärts gerechnet. {lapped.length > 0 ? "Gestrichelt sind überrundete Fahrer: Ihre Rundenzeiten sind offiziell, der Moment an der Startlinie ist aus der Startaufstellung geschätzt. Ihre Linie kann um etwa ein bis zwei Sekunden verschoben sein und endet mit ihrer letzten Runde." : "Überrundete Fahrer fehlen, weil für sie kein Zeitabstand vorliegt."}</p>
   </section>;
 }
 

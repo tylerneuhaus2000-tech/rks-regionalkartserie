@@ -1,5 +1,5 @@
 /** Derived race insights. Everything here is computed from official lap times, gaps and classifications. */
-import { eventLaps2026, eventPaceAnalytics2026, participantById2026, qualifyingPosition2026, raceFinishers2026 } from "./selectors.ts";
+import { eventLaps2026, eventPaceAnalytics2026, participantById2026, qualifyingOrder2026, qualifyingPosition2026, raceFinishers2026 } from "./selectors.ts";
 
 export { raceFinishers2026 };
 
@@ -24,6 +24,31 @@ export function raceGaps2026(eventId: string) {
     for (let lap = times.length; lap > 0; lap -= 1) gapsMs[lap - 1] = gapsMs[lap]! - (times[lap - 1]! - winnerTimes[lap - 1]!);
     return [{ id: finisher.id, position: finisher.position, gapsMs }];
   });
+}
+
+/**
+ * Round 4 only: adds lapped drivers. Their lap times are official, but not when they crossed the
+ * start line. That offset is a straight-line fit of grid slot against the known offsets of the
+ * drivers on the lead lap (leave-one-out error up to about 1.2 s). R4.2 has no published grid;
+ * the R4.1 finishing order is used because the known offsets follow it exactly.
+ */
+export function raceCourse2026(eventId: string) {
+  const exact = raceGaps2026(eventId).map((row) => ({ ...row, estimated: false }));
+  if (eventId !== "2026-R04-1" && eventId !== "2026-R04-2") return exact;
+  const grid = eventId === "2026-R04-1" ? qualifyingOrder2026(eventId) : raceFinishers2026("2026-R04-1").map((item) => item.id);
+  const known = exact.map((row) => ({ slot: grid.indexOf(row.id), offset: row.gapsMs[0]! }));
+  const meanSlot = known.reduce((sum, item) => sum + item.slot, 0) / known.length;
+  const meanOffset = known.reduce((sum, item) => sum + item.offset, 0) / known.length;
+  const slope = known.reduce((sum, item) => sum + (item.slot - meanSlot) * (item.offset - meanOffset), 0) / known.reduce((sum, item) => sum + (item.slot - meanSlot) ** 2, 0);
+  const laps = eventLaps2026(eventId, true);
+  const timesOf = (id: string) => laps.filter((lap) => lap.driverId === id).sort((a, b) => a.lapNumber - b.lapNumber).map((lap) => lap.lapTimeMs);
+  const winnerTimes = timesOf(exact[0]!.id);
+  const estimated = raceFinishers2026(eventId).filter((item) => !exact.some((row) => row.id === item.id)).map((item) => {
+    const gapsMs = [meanOffset + slope * (grid.indexOf(item.id) - meanSlot)];
+    timesOf(item.id).forEach((time, index) => gapsMs.push(gapsMs[index]! + time - winnerTimes[index]!));
+    return { id: item.id, position: item.position, gapsMs, estimated: true };
+  });
+  return [...exact, ...estimated].sort((a, b) => a.position - b.position);
 }
 
 /** Positive: driver B is behind driver A after that lap. Null when no official gap covers both. */
