@@ -1,11 +1,30 @@
-import { season2026, type RksDriverId } from "./season.ts";
+import { round4GuestLaps, round4Guests } from "./round-4.ts";
+import { round4ScoringRaces2026, season2026, type RksDriverId } from "./season.ts";
 
 export const allDrivers2026 = season2026.drivers;
 export const completedEvents2026 = season2026.events.filter((event) => event.status === "complete");
 export const latestCompletedEvent2026 = completedEvents2026.at(-1)!;
 
+/** Short round label; the two Round 4 races are separate scoring events. */
+export function eventLabel2026(event: { id: string; round: number }) {
+  return round4ScoringRaces2026.find((race) => race.id === event.id)?.label ?? `R${event.round}`;
+}
+/** One entry per meeting, so calendars list Round 4 once. */
+export const meetings2026 = season2026.events.filter((event, index, events) => events.findIndex((item) => item.round === event.round) === index);
+
 export function driverById(id: string) {
   return season2026.drivers.find((driver) => driver.id === id);
+}
+
+/** Name lookup for event analysis, where guests may appear. Guests have no slug and no profile. */
+export function participantById2026(id: string): { id: string; name: string; slug: string | null } | null {
+  return driverById(id) ?? round4Guests.map((guest) => ({ ...guest, slug: null })).find((guest) => guest.id === id) ?? null;
+}
+
+/** Guest laps are opt-in so that season statistics and rankings stay RKS-only. */
+export function eventLaps2026(eventId: string, includeGuests = false) {
+  const laps = season2026.events.find((event) => event.id === eventId)?.lapTimes ?? [];
+  return includeGuests ? [...laps, ...round4GuestLaps.filter((lap) => lap.eventId === eventId)] : [...laps];
 }
 
 export function driverBySlug(slug: string) {
@@ -29,13 +48,13 @@ export function pointsForResult(position: number, fastestLap: boolean) {
   return points + (fastestLap && position <= 10 && season2026.fastestLapBonusTopTenOnly ? season2026.fastestLapBonus : 0);
 }
 
-export function getStandings2026() {
+export function getStandings2026(scoredEvents: readonly (typeof completedEvents2026)[number][] = completedEvents2026) {
   const rows = season2026.drivers.map((driver) => {
-    const results = completedEvents2026.flatMap((event) => event.results.filter((result) => result.driverId === driver.id).map((result) => ({ event, result })));
-    const qualifying = completedEvents2026.flatMap((event) => event.qualifying.flatMap((id, index) => id === driver.id ? [{ event, position: index + 1 }] : []));
+    const results = scoredEvents.flatMap((event) => event.results.filter((result) => result.driverId === driver.id).map((result) => ({ event, result })));
+    const qualifying = scoredEvents.flatMap((event) => event.qualifying.flatMap((id, index) => id === driver.id ? [{ event, position: index + 1 }] : []));
     const wins = results.filter(({ result }) => result.position === 1).length;
     const podiums = results.filter(({ result }) => result.position <= 3).length;
-    const fastestLaps = completedEvents2026.filter((event) => event.fastestLap?.driverId === driver.id).length;
+    const fastestLaps = scoredEvents.filter((event) => event.fastestLap?.driverId === driver.id).length;
     const points = results.reduce((sum, { event, result }) => sum + pointsForResult(result.position, event.fastestLap?.driverId === driver.id), 0);
     const finishes = results.map(({ result }) => result.position);
     const qualifyingPositions = qualifying.map((entry) => entry.position);
@@ -43,7 +62,7 @@ export function getStandings2026() {
       const result = event.results.find((item) => item.driverId === driver.id);
       return result ? [{ eventId: event.id, round: event.round, qualifyingPosition: position, finishPosition: result.position, positionsGained: position - result.position }] : [];
     });
-    const previousPoints = completedEvents2026.slice(0, -1).flatMap((event) => event.results.filter((result) => result.driverId === driver.id).map((result) => pointsForResult(result.position, event.fastestLap?.driverId === driver.id))).reduce((a, b) => a + b, 0);
+    const previousPoints = scoredEvents.slice(0, -1).flatMap((event) => event.results.filter((result) => result.driverId === driver.id).map((result) => pointsForResult(result.position, event.fastestLap?.driverId === driver.id))).reduce((a, b) => a + b, 0);
     return {
       ...driver,
       tier: tierForRating(driver.rating),
@@ -85,16 +104,18 @@ export function driverStats2026(driverId: RksDriverId) {
 }
 
 export function championshipProgression2026(driverIds: readonly string[] = ["DRV_TYLER", "DRV_JONAH", "DRV_LENNARD_F", "DRV_LOUIS"]) {
-  return season2026.events.map((event) => {
-    const row: Record<string, number | string | null> = { round: `Round ${event.round}` };
+  const completed = completedEvents2026.map((event, eventIndex) => {
+    const row: Record<string, number | string | null> = { round: event.round === 4 ? eventLabel2026(event) : `Round ${event.round}` };
     for (const id of driverIds) {
       row[id] = event.status === "complete"
-        ? completedEvents2026.filter((item) => item.round <= event.round).flatMap((item) => item.results.filter((result) => result.driverId === id).map((result) => pointsForResult(result.position, item.fastestLap?.driverId === id))).reduce((a, b) => a + b, 0)
+        ? completedEvents2026.slice(0, eventIndex + 1).flatMap((item) => item.results.filter((result) => result.driverId === id).map((result) => pointsForResult(result.position, item.fastestLap?.driverId === id))).reduce((a, b) => a + b, 0)
         : null;
     }
     row.eventId = event.id;
     return row;
   });
+  const upcoming: Record<string, string | number | null>[] = round4ScoringRaces2026.filter((race) => race.status === "upcoming").map((race) => ({ round: race.label, eventId: race.id, ...Object.fromEntries(driverIds.map((id) => [id, null])) }));
+  return [...completed, ...upcoming];
 }
 
 export function headToHead2026(driverAId: RksDriverId, driverBId: RksDriverId) {
@@ -104,7 +125,7 @@ export function headToHead2026(driverAId: RksDriverId, driverBId: RksDriverId) {
     const resultA = event.results.find((result) => result.driverId === driverAId);
     const resultB = event.results.find((result) => result.driverId === driverBId);
     if (!resultA || !resultB) return [];
-    return [{ round: event.round, positionA: resultA.position, positionB: resultB.position, winner: resultA.position === resultB.position ? "tie" as const : resultA.position < resultB.position ? "a" as const : "b" as const }];
+    return [{ eventId: event.id, label: eventLabel2026(event), round: event.round, positionA: resultA.position, positionB: resultB.position, winner: resultA.position === resultB.position ? "tie" as const : resultA.position < resultB.position ? "a" as const : "b" as const }];
   });
   const h2hRecord = (outcomes: readonly ("a" | "b" | "tie")[]) => ({
     a: outcomes.filter((outcome) => outcome === "a").length,
@@ -228,9 +249,10 @@ function isLapTimeOutlier(value: number, center: number, mad: number, eventId: s
   return value > center + Math.max(3 * 1.4826 * mad, 2_500);
 }
 
-export function lapPaceMetrics2026(eventId: string, driverId: string): LapPaceMetrics2026 | null {
+export function lapPaceMetrics2026(eventId: string, driverId: string, includeGuests = false): LapPaceMetrics2026 | null {
   const event = season2026.events.find((candidate) => candidate.id === eventId);
-  const driverLaps = event?.lapTimes.filter((lap) => lap.driverId === driverId) ?? [];
+  const eventLaps = eventLaps2026(eventId, includeGuests);
+  const driverLaps = eventLaps.filter((lap) => lap.driverId === driverId);
   if (!event || !driverLaps.length) return null;
 
   const times = driverLaps.map((lap) => lap.lapTimeMs);
@@ -241,7 +263,7 @@ export function lapPaceMetrics2026(eventId: string, driverId: string): LapPaceMe
   const outlierSet = new Set(outlierLaps);
   const cleanLaps = driverLaps.filter((lap) => !outlierSet.has(lap.lapNumber));
   const cleanTimes = cleanLaps.map((lap) => lap.lapTimeMs);
-  const fieldTimes = event.lapTimes.map((lap) => lap.lapTimeMs);
+  const fieldTimes = eventLaps.map((lap) => lap.lapTimeMs);
   const eventFieldMedianMs = median(fieldTimes)!;
   const average = meanValues(times)!;
   const cleanAverageMs = meanValues(cleanTimes)!;
@@ -319,11 +341,9 @@ export function auditLapTimes2026(): LapTimeDiscrepancy2026[] {
   });
 }
 
-export function eventLapPace2026(eventId: string) {
-  const event = season2026.events.find((candidate) => candidate.id === eventId);
-  if (!event) return [];
-  const driverIds = [...new Set(event.lapTimes.map((lap) => lap.driverId))];
-  return driverIds.map((driverId) => lapPaceMetrics2026(eventId, driverId)!).sort((a, b) => a.cleanAverageMs - b.cleanAverageMs || a.driverId.localeCompare(b.driverId));
+export function eventLapPace2026(eventId: string, includeGuests = false) {
+  const driverIds = [...new Set(eventLaps2026(eventId, includeGuests).map((lap) => lap.driverId))];
+  return driverIds.map((driverId) => lapPaceMetrics2026(eventId, driverId, includeGuests)!).sort((a, b) => a.cleanAverageMs - b.cleanAverageMs || a.driverId.localeCompare(b.driverId));
 }
 
 export type EventPaceAnalytics2026 = LapPaceMetrics2026 & {
@@ -338,11 +358,12 @@ export type EventPaceAnalytics2026 = LapPaceMetrics2026 & {
 };
 
 /** Event field median is the median of each driver's clean average, so layouts remain isolated. */
-export function eventPaceAnalytics2026(eventId: string): EventPaceAnalytics2026[] {
+export function eventPaceAnalytics2026(eventId: string, includeGuests = false): EventPaceAnalytics2026[] {
   const event = season2026.events.find((candidate) => candidate.id === eventId);
   if (!event || event.status !== "complete" || event.layoutId === null) return [];
-  const paces = eventLapPace2026(eventId);
+  const paces = eventLapPace2026(eventId, includeGuests);
   if (!paces.length) return [];
+  const eventLaps = eventLaps2026(eventId, includeGuests);
   const fastest = paces[0]!.cleanAverageMs;
   const cleanFieldMedian = median(paces.map((pace) => pace.cleanAverageMs))!;
   const winnerLaps = event.results.find((result) => result.position === 1)?.laps;
@@ -350,7 +371,7 @@ export function eventPaceAnalytics2026(eventId: string): EventPaceAnalytics2026[
   const consistencyRanks = [...paces].sort((a, b) => a.standardDeviationMs - b.standardDeviationMs || a.driverId.localeCompare(b.driverId));
   const consistencyRankByDriver = new Map(consistencyRanks.map((pace, index) => [pace.driverId, index + 1]));
   return paces.map((pace, index) => {
-    const recordedLaps = event.lapTimes.filter((lap) => lap.driverId === pace.driverId).length;
+    const recordedLaps = eventLaps.filter((lap) => lap.driverId === pace.driverId).length;
     return {
       ...pace,
       paceRank: index + 1,
@@ -389,7 +410,7 @@ export function eventPerformanceSummary2026(eventId: string, driverId: string) {
 export function pointsByRound2026(driverId: string) {
   return completedEvents2026.flatMap((event) => {
     const result = event.results.find((item) => item.driverId === driverId);
-    return result ? [{ eventId: event.id, round: event.round, points: pointsForResult(result.position, event.fastestLap?.driverId === driverId) }] : [];
+    return result ? [{ eventId: event.id, label: eventLabel2026(event), round: event.round, points: pointsForResult(result.position, event.fastestLap?.driverId === driverId) }] : [];
   });
 }
 
@@ -399,7 +420,7 @@ export function headToHeadPointsDeltaByRound2026(driverAId: string, driverBId: s
   return completedEvents2026.flatMap((event) => {
     const a = pointsA.get(event.id);
     const b = pointsB.get(event.id);
-    return a && b ? [{ eventId: event.id, round: event.round, pointsA: a.points, pointsB: b.points, delta: a.points - b.points }] : [];
+    return a && b ? [{ eventId: event.id, label: eventLabel2026(event), round: event.round, pointsA: a.points, pointsB: b.points, delta: a.points - b.points }] : [];
   });
 }
 
@@ -414,19 +435,16 @@ export function calculateTitleStatus2026(points: number, leaderPoints: number, r
 }
 
 export function titleStatus2026(driverId: string) {
-  // The number of scoring opportunities in Round 4 is not yet confirmed.
-  // A one-race maximum would wrongly eliminate drivers if it has two races.
-  if (season2026.events.some((event) => event.round === 4 && event.status === "upcoming")) return null;
   const standings = getStandings2026();
   const row = standings.find((item) => item.id === driverId);
   if (!row) return null;
   const leaderPoints = Math.max(...standings.map((item) => item.points));
-  const remainingRaces = season2026.events.filter((event) => event.status === "upcoming").length;
+  const remainingRaces = round4ScoringRaces2026.filter((race) => race.status === "upcoming").length;
   return calculateTitleStatus2026(row.points, leaderPoints, remainingRaces);
 }
 
 export function closestOfficialFinish2026() {
-  return completedEvents2026.flatMap((event) => event.results.flatMap((result) => result.intervalToPreviousMs === null || result.laps !== event.results.find((candidate) => candidate.position === result.position - 1)?.laps ? [] : [{ eventId: event.id, round: event.round, driverId: result.driverId, aheadOfDriverId: event.results.find((candidate) => candidate.position === result.position - 1)?.driverId ?? null, gapMs: result.intervalToPreviousMs }])).sort((a, b) => a.gapMs - b.gapMs)[0] ?? null;
+  return completedEvents2026.flatMap((event) => event.results.flatMap((result) => result.intervalToPreviousMs === null || result.laps !== event.results.find((candidate) => candidate.position === result.position - 1)?.laps ? [] : [{ eventId: event.id, label: eventLabel2026(event), round: event.round, driverId: result.driverId, aheadOfDriverId: event.results.find((candidate) => candidate.position === result.position - 1)?.driverId ?? null, gapMs: result.intervalToPreviousMs }])).sort((a, b) => a.gapMs - b.gapMs)[0] ?? null;
 }
 
 export function kartUsage2026() {
@@ -530,13 +548,14 @@ export function statisticsSnapshot2026() {
     const second = event.results.find((result) => result.position === 2)!;
     const marginMs = second.officialTotalTimeMs !== null && winner.officialTotalTimeMs !== null
       ? second.officialTotalTimeMs - winner.officialTotalTimeMs : "officialGapToWinnerMs" in second ? second.officialGapToWinnerMs : null;
-    return marginMs === null ? [] : [{ eventId: event.id, round: event.round, winnerId: winner.driverId, marginMs }];
+    return marginMs === null ? [] : [{ eventId: event.id, label: eventLabel2026(event), round: event.round, winnerId: winner.driverId, marginMs }];
   }).sort((a, b) => b.marginMs - a.marginMs)[0] ?? null;
   const events = completedEvents2026.map((event) => {
     const fastestRecorded = event.lapTimes.reduce((fastest, lap) => lap.lapTimeMs < fastest.lapTimeMs ? lap : fastest);
     const paces = eventPaceAnalytics2026(event.id);
     return {
       eventId: event.id,
+      label: eventLabel2026(event),
       round: event.round,
       date: event.date,
       layoutId: event.layoutId,
@@ -581,8 +600,9 @@ export function driverLapHistory2026(driverId: string) {
 export function derivedLapTimeDelta2026(eventId: string, driverAId: string, driverBId: string) {
   const event = season2026.events.find((candidate) => candidate.id === eventId);
   if (!event || event.layoutId == null || driverAId === driverBId) return [];
-  const a = event.lapTimes.filter((lap) => lap.driverId === driverAId).sort((x, y) => x.lapNumber - y.lapNumber);
-  const b = event.lapTimes.filter((lap) => lap.driverId === driverBId).sort((x, y) => x.lapNumber - y.lapNumber);
+  const eventLaps = eventLaps2026(eventId, true);
+  const a = eventLaps.filter((lap) => lap.driverId === driverAId).sort((x, y) => x.lapNumber - y.lapNumber);
+  const b = eventLaps.filter((lap) => lap.driverId === driverBId).sort((x, y) => x.lapNumber - y.lapNumber);
   const sharedLapCount = Math.min(a.length, b.length);
   let cumulativeA = 0;
   let cumulativeB = 0;

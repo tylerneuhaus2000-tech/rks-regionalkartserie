@@ -4,10 +4,11 @@
  * No Lap 0 or start-to-line segment is present in these source sheets.
  */
 import { round3Laps } from "./round-3.ts";
+import { round4Laps } from "./round-4.ts";
 
 export type LapRecord2026 = {
-  eventId: "2026-R01" | "2026-R02" | "2026-R03";
-  sessionId: "2026-R01-RACE" | "2026-R02-RACE" | "2026-R03-RACE";
+  eventId: "2026-R01" | "2026-R02" | "2026-R03" | "2026-R04-1" | "2026-R04-2";
+  sessionId: "2026-R01-RACE" | "2026-R02-RACE" | "2026-R03-RACE" | "2026-R04-1-RACE" | "2026-R04-2-RACE";
   driverId: string;
   lapNumber: number;
   lapTimeMs: number;
@@ -78,10 +79,13 @@ export const raceLapRecords2026: LapRecord2026[] = [
   ...recordsForEvent("2026-R01", "2026-R01-RACE", r1Columns),
   ...recordsForEvent("2026-R02", "2026-R02-RACE", r2Columns),
   ...round3Laps,
+  ...round4Laps,
 ];
 
 export const recordedLapCountsByEvent2026 = {
   "2026-R01": 212,
   "2026-R02": 236,
   "2026-R03": 200,
+  "2026-R04-1": 190,
+  "2026-R04-2": 192,
 } as const;

@@ -1,6 +1,7 @@
 /** Canonical 2026 RKS season source. Facts here are either supplied or explicitly derived. */
 import { raceLapRecords2026 } from "./lap-times.ts";
 import { round3Qualifying, round3Results } from "./round-3.ts";
+import { round4Qualifying, round4Results } from "./round-4.ts";
 
 type EventCoverage = {
   raceClassification: "complete" | "unavailable";
@@ -14,7 +15,7 @@ type EventCoverage = {
 export const season2026 = {
   year: 2026,
   name: "RKS Regionalkartserie",
-  status: "in-progress",
+  status: "complete",
   pointsByPosition: [25, 18, 15, 12, 10, 8, 6, 4, 2, 1] as const,
   fastestLapBonus: 1,
   fastestLapBonusTopTenOnly: true,
@@ -31,6 +32,11 @@ export const season2026 = {
     },
     daytonaEssenB2Round3: {
       id: "DAYTONA-ESSEN-B2-R03-CONFIG-UNCONFIRMED",
+      venue: "Daytona Kart Center Essen",
+      name: "Bahn 2",
+    },
+    daytonaEssenB2Round4: {
+      id: "DAYTONA-ESSEN-B2-R04-CONFIG-UNCONFIRMED",
       venue: "Daytona Kart Center Essen",
       name: "Bahn 2",
     },
@@ -141,12 +147,53 @@ export const season2026 = {
       coverage: { raceClassification: "complete", lapTimes: "complete", qualifyingPositions: "complete", qualifyingTimes: "complete", positionByLap: "unavailable", officialMedia: "unavailable" } satisfies EventCoverage,
     },
     {
-      id: "2026-R04", round: 4, date: null, dateWindow: "Winterferien NRW 2026", venue: null, layoutId: null, courseName: null,
-      format: null, status: "upcoming", raceWinnerId: null, fastestLap: null, source: "Exact date and venue unconfirmed", qualifyingCoverage: "none", qualifying: [], results: [], lapTimes: [],
-      coverage: { raceClassification: "unavailable", lapTimes: "unavailable", qualifyingPositions: "unavailable", qualifyingTimes: "unavailable", positionByLap: "unavailable", officialMedia: "unavailable" } satisfies EventCoverage,
+      id: "2026-R04-1",
+      round: 4,
+      date: "2026-12-22T17:51:00+01:00",
+      dateWindow: null,
+      venue: "Daytona Kart Center Essen",
+      layoutId: "DAYTONA-ESSEN-B2-R04-CONFIG-UNCONFIRMED",
+      courseName: "Bahn 2",
+      format: "DTM 20",
+      status: "complete",
+      raceWinnerId: "DRV_JONAH",
+      fastestLap: { driverId: "DRV_JONAH", timeMs: 46809, lap: 25 },
+      source: "Daytona Kartbahn Essen result mails, 22.12.2026",
+      qualifyingCoverage: "complete",
+      qualifying: round4Qualifying.map((row) => row.driverId), qualifyingTimes: round4Qualifying,
+      results: round4Results("2026-R04-1"),
+      lapTimes: raceLapRecords2026.filter((lap) => lap.eventId === "2026-R04-1"),
+      coverage: { raceClassification: "complete", lapTimes: "complete", qualifyingPositions: "complete", qualifyingTimes: "complete", positionByLap: "unavailable", officialMedia: "unavailable" } satisfies EventCoverage,
+    },
+    {
+      id: "2026-R04-2",
+      round: 4,
+      date: "2026-12-22T18:19:00+01:00",
+      dateWindow: null,
+      venue: "Daytona Kart Center Essen",
+      layoutId: "DAYTONA-ESSEN-B2-R04-CONFIG-UNCONFIRMED",
+      courseName: "Bahn 2",
+      format: "DTM 20",
+      status: "complete",
+      raceWinnerId: "DRV_TYLER",
+      fastestLap: { driverId: "DRV_JONAH", timeMs: 46788, lap: 23 },
+      source: "Daytona Kartbahn Essen result mails, 22.12.2026",
+      // One qualifying session for the meeting; the R4.2 grid was not supplied.
+      qualifyingCoverage: "none",
+      qualifying: [],
+      results: round4Results("2026-R04-2"),
+      lapTimes: raceLapRecords2026.filter((lap) => lap.eventId === "2026-R04-2"),
+      coverage: { raceClassification: "complete", lapTimes: "complete", qualifyingPositions: "unavailable", qualifyingTimes: "unavailable", positionByLap: "unavailable", officialMedia: "unavailable" } satisfies EventCoverage,
     },
   ] as const,
 };
 
 export type RksDriverId = (typeof season2026.drivers)[number]["id"];
 export type SeasonEvent = (typeof season2026.events)[number];
+
+type RaceStatus = "complete" | "upcoming";
+/** Round 4 was one meeting with two independently scored races. Guests are skipped for points. */
+export const round4ScoringRaces2026 = [
+  { id: "2026-R04-1", label: "R4.1", status: "complete" as RaceStatus },
+  { id: "2026-R04-2", label: "R4.2", status: "complete" as RaceStatus },
+] as const;

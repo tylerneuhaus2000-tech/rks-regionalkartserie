@@ -20,16 +20,16 @@ test("2026 completed rounds contain unique classifications and correct fastest-l
   }
 });
 
-test("championship points derive from all three classified rounds", () => {
+test("championship points derive from all four rounds, scoring R4.1 and R4.2 separately", () => {
   const totals = Object.fromEntries(season2026.drivers.map((driver) => [driver.id, 0]));
   for (const event of season2026.events.filter((candidate) => candidate.status === "complete")) {
     for (const result of event.results) totals[result.driverId] += score(event, result);
   }
-  for (const [id, points] of Object.entries({ DRV_TYLER: 71, DRV_JONAH: 58, DRV_LENNAED_W: 33, DRV_LENNARD_F: 27, DRV_LOUIS: 20, DRV_ELIJAH: 18, DRV_FABIAN: 18, DRV_PETER: 14, DRV_KILIAN: 12, DRV_MIGUEL: 6 })) {
+  for (const [id, points] of Object.entries({ DRV_TYLER: 114, DRV_JONAH: 103, DRV_LENNAED_W: 63, DRV_ELIJAH: 42, DRV_PETER: 30, DRV_KILIAN: 30, DRV_LENNARD_F: 27, DRV_LOUIS: 20, DRV_MIGUEL: 20, DRV_FABIAN: 18 })) {
     assert.equal(totals[id], points, `${id} points`);
   }
-  assert.deepEqual(["DRV_JONA_OESTERMANN", "DRV_MARCO", "DRV_HENRY"].map((id) => totals[id]), [4, 3, 0]);
-  assert.equal(Object.values(totals).reduce((sum, value) => sum + value, 0), 304);
+  assert.deepEqual(["DRV_JONA_OESTERMANN", "DRV_MARCO", "DRV_HENRY"].map((id) => totals[id]), [4, 11, 0]);
+  assert.equal(Object.values(totals).reduce((sum, value) => sum + value, 0), 304 + 2 * 99);
 });
 
 test("confirmed winner, qualifying pole, fastest lap and timing values are preserved", () => {
@@ -66,7 +66,7 @@ test("source lap records match every official race lap count and preserve offici
     assert.equal(event.coverage.raceClassification, "complete");
     assert.equal(event.coverage.lapTimes, "complete");
     assert.equal(event.coverage.positionByLap, "unavailable");
-    assert.equal(event.coverage.qualifyingTimes, event.round === 3 ? "complete" : "unavailable");
+    assert.equal(event.coverage.qualifyingTimes, event.round === 3 || event.id === "2026-R04-1" ? "complete" : "unavailable");
     assert.equal(event.coverage.officialMedia, "unavailable");
     assert.equal(event.lapTimes.length, recordedLapCountsByEvent2026[event.id]);
 

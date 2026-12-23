@@ -15,7 +15,7 @@ export function ChampionshipProgression({ compact = false }: { compact?: boolean
 
   return <section className={`panel progression-panel${compact ? " is-compact" : ""}`} aria-labelledby="progression-title">
     <div className="chart-caption"><div><span className="eyebrow">Cumulative points</span><h3 id="progression-title">Championship progression</h3></div><span className="chart-label">By completed round</span></div>
-    <div className="progression-chart" role="img" aria-label="Line chart showing cumulative 2026 championship points through Round 3. Round 4 is pending.">
+    <div className="progression-chart" role="img" aria-label="Line chart showing cumulative 2026 championship points through all four rounds, including both Round 4 races.">
       <ResponsiveContainer width="100%" height="100%">
         <LineChart data={data} margin={{ top: 12, right: 14, bottom: 0, left: -14 }}>
           <CartesianGrid stroke="#292a2c" strokeDasharray="3 5" vertical={false} />
@@ -35,7 +35,7 @@ export function ChampionshipProgression({ compact = false }: { compact?: boolean
         <i style={{ "--series-color": colors[index % colors.length] } as React.CSSProperties} />{driver.name}
       </label>)}
     </div>
-    <p className="chart-footnote">Rounds 1–3 are classified. Round 4 remains pending.</p>
+    <p className="chart-footnote">Alle vier Runden sind gewertet. R4.1 und R4.2 sind zwei getrennte Rennen eines Termins.</p>
     <p className="sr-only">{season2026.events.filter((event) => event.status === "complete").map((event) => `${event.id}: ${selected.map((id) => `${season2026.drivers.find((driver) => driver.id === id)?.name} ${data.find((row) => row.eventId === event.id)?.[id]} points`).join(", ")}`).join(". ")}</p>
   </section>;
 }

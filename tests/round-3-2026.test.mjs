@@ -58,13 +58,13 @@ test("aliases remain stable and R3 pace stays in its own configuration", () => {
   assert.ok(metrics.find((row) => row.driverId === "DRV_MIGUEL").outlierLaps.includes(18));
   assert.ok(metrics.find((row) => row.driverId === "DRV_ELIJAH").outlierLaps.includes(8));
   assert.ok(metrics.find((row) => row.driverId === "DRV_MARCO").outlierLaps.includes(16));
-  assert.equal(headToHead2026("DRV_TYLER", "DRV_JONAH").records.raceFinish.samples, 3);
+  assert.equal(headToHead2026("DRV_TYLER", "DRV_JONAH").records.raceFinish.samples, 5);
 });
 
 test("2026 standings update while rating snapshot and onboard availability stay separate", () => {
   const standings = getStandings2026();
-  assert.deepEqual(standings.slice(0, 4).map((row) => [row.id, row.points]), [["DRV_TYLER", 71], ["DRV_JONAH", 58], ["DRV_LENNAED_W", 33], ["DRV_LENNARD_F", 27]]);
-  assert.equal(standings.find((row) => row.id === "DRV_MIGUEL").points, 6);
+  assert.deepEqual(standings.slice(0, 4).map((row) => [row.id, row.points]), [["DRV_TYLER", 114], ["DRV_JONAH", 103], ["DRV_LENNAED_W", 63], ["DRV_ELIJAH", 42]]);
+  assert.equal(standings.find((row) => row.id === "DRV_MIGUEL").points, 20);
   assert.equal(onboardVideosForEvent2026("2026-R01").length, 1);
   assert.deepEqual(onboardVideosForEvent2026("2026-R02"), []);
   assert.deepEqual(onboardVideosForEvent2026("2026-R03").map(video => video.driverId), ["DRV_TYLER", "DRV_JONAH"]);
