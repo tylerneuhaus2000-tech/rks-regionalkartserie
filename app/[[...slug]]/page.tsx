@@ -53,7 +53,7 @@ function legacyRedirectForSegments(slug: string[]) {
 
 export async function generateMetadata({ params }: { params: Promise<{ slug?: string[] }> }): Promise<Metadata> {
   const { slug = [] } = await params;
-  const base = process.env.NEXT_PUBLIC_SITE_URL ?? "https://rks-regionalkartserie.tyler-nhs25.chatgpt.site";
+  const base = process.env.NEXT_PUBLIC_SITE_URL ?? "https://rks-racing.de";
   return {
     ...metadataForSegments(slug),
     alternates: { canonical: new URL(canonicalPathForSegments(slug), base).toString() },
