@@ -117,8 +117,8 @@ function r4Onboard(driverId: "DRV_TYLER" | "DRV_JONAH", slug: string, kartNumber
     laps, annotations: [],
   };
 }
-export const tylerRound4Onboard = r4Onboard("DRV_TYLER", "tyler", 14, "copy_457FBF03-20CD-44DD-A7CD-AA81D82689ED.MOV", ["Digitally stabilised; full original length."]);
-export const jonahRound4Onboard = r4Onboard("DRV_JONAH", "jonah", 39, "copy_48815BB9-4F36-4F03-94D6-3CC5EEEB9567.MOV", ["Digitally stabilised; first 80.1 s and last 41 s of the original removed to match Tyler's clock."]);
+export const tylerRound4Onboard = r4Onboard("DRV_TYLER", "tyler", 14, "copy_457FBF03-20CD-44DD-A7CD-AA81D82689ED.MOV", ["Original picture, re-encoded for streaming; full original length."]);
+export const jonahRound4Onboard = r4Onboard("DRV_JONAH", "jonah", 39, "copy_48815BB9-4F36-4F03-94D6-3CC5EEEB9567.MOV", ["Original picture, re-encoded for streaming; first 80.1 s and last 41 s of the original removed to match Tyler's clock."]);
 export const onboardVideos2026: OnboardVideo[] = [tylerRound1Onboard, tylerRound3Onboard, jonahRound3Onboard, tylerRound4Onboard, jonahRound4Onboard];
 export const availableOnboardVideos2026 = () => onboardVideos2026.filter(video => video.source.status === "available" && Boolean(video.source.playbackUrl));
 export const onboardVideosForEvent2026 = (eventId: string) => availableOnboardVideos2026().filter(video => (video.eventIds ?? [video.eventId]).includes(eventId));
